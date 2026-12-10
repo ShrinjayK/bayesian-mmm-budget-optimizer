@@ -71,6 +71,21 @@ def add_features(df: pd.DataFrame, n_harmonics: int = 2, period: float = 52.0) -
     dummies = dummies.drop(columns=[c for c in dummies if c.endswith("_na")], errors="ignore")
     return pd.concat([out, dummies], axis=1)
 
+def add_competitor_resid(
+    df: pd.DataFrame, n_train: int = N_TRAIN, n_harmonics: int = 2
+) -> pd.DataFrame:
+    """Residualize competitor_sales_B against Fourier terms.
+
+    The regression is fit on TRAIN rows only, then the same coefficients are
+    applied to all rows, so no holdout information leaks into the feature.
+    """
+    out = df.copy()
+    fcols = [f"{f}_{s}" for s in range(1, n_harmonics + 1) for f in ("sin", "cos")]
+    X = np.column_stack([np.ones(len(out)), out[fcols].to_numpy()])
+    y = out["competitor_sales_B"].to_numpy(dtype=float)
+    beta, *_ = np.linalg.lstsq(X[:n_train], y[:n_train], rcond=None)
+    out["competitor_resid"] = y - X @ beta
+    return out
 
 def train_test_split_ts(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Contiguous temporal split. Never shuffle."""

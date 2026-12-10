@@ -1,0 +1,20 @@
+{
+  "rule": "simulated lift-test ROAS = Ridge train ROAS x factor; SD = sd_frac x mean",
+  "channels": [
+    "ooh_S",
+    "facebook_S"
+  ],
+  "ridge_roas_train": {
+    "tv_S": 8.0061,
+    "ooh_S": 1.0566,
+    "print_S": 8.6539,
+    "facebook_S": 14.4478,
+    "search_S": 3.2613
+  },
+  "factors": [
+    0.5,
+    1.0,
+    1.5
+  ],
+  "sd_frac": 0.2
+}

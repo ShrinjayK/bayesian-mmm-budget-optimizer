@@ -174,8 +174,11 @@ using train rows only.
   {0.5, 1.0, 1.5} and experiment SD = 20% of the mean.
 - Channels: OOH (headline) and Facebook (weak-identification stress test).
 - Facebook's frozen Ridge ROAS is 14.4, far above realistic paid-social returns.
-- TODO: decide whether to add a second Facebook run anchored to ROAS = 2.2,
-  labeled as a stated external benchmark.
+- Facebook runs: (a) the frozen rule (Ridge ROAS x {0.5, 1.0, 1.5}), the primary
+  run; (b) one additional run anchored to a stated external benchmark of
+  ROAS = 2.2 (SD 20%), taken from the original project spec. It is an
+  illustrative figure, not a measurement, and a sensitivity scenario, not a
+  replacement for the frozen rule. Both are reported.
 - **Circularity:** the Ridge estimate sets the simulated "truth", so this is a
   method demonstration, not independent validation.
 

@@ -307,6 +307,40 @@ these runs.
 - The synthetic generator uses the same functional form as the model, so this
   tests the sampler and identification, not robustness to misspecification.
 
+### 8.6 Replication across 10 synthetic datasets
+
+Data seeds 101-110, same truth, frozen in commit `TODO` before fitting.
+Uncalibrated, and calibrated with an unbiased, noise-free lift test (factor 1.0)
+on OOH and on Facebook. `target_accept` 0.995, tune 3,000, seed 42.
+
+| | OOH uncal. | OOH cal. | Facebook uncal. | Facebook cal. |
+|---|---|---|---|---|
+| mean bias | -0.03 | -0.02 | +2.48 | +0.44 |
+| mean absolute bias | 0.19 | 0.15 | 3.82 | 0.58 |
+| mean 90% HDI width | 0.94 | 0.78 | 13.70 | 8.13 |
+| 90% HDI coverage | 9/10 | 9/10 | 9/10 | 10/10 |
+| datasets with lower absolute bias | | 8/10 | | 10/10 |
+| datasets with narrower HDI | | 9/10 | | 8/10 |
+
+- Facebook: calibration reduced absolute bias in all 10 datasets and narrowed
+  the interval by about 20% on average.
+- OOH: little bias to remove; intervals narrowed modestly and consistently.
+- Uncalibrated mean bias across datasets: search +3.10, print +3.10, Facebook
+  +2.48 (SD 6.45), TV -0.61. Search and print are systematically biased upward;
+  Facebook's bias is large but highly variable; TV shows no consistent bias.
+  The upward TV bias in 8.3 was specific to seed 42.
+- Uncalibrated TV coverage was 7/10.
+- Convergence: 13 of 30 fits had divergences (116 total); max R-hat 1.020, min
+  ESS 256. Dataset 104 (uncalibrated) had 64 divergences and R-hat 1.02. The
+  R-hat and zero-divergence gates were not met across the replication.
+  Results with flagged fits excluded: Excluding fits with R-hat > 1.01, more than 10 divergences, or ESS < 400
+(rule set after seeing the results; flagged: 102 Facebook-calibrated, 104
+uncalibrated, 104 Facebook-calibrated), pairwise by dataset: OOH (n=9) mean
+absolute bias 0.19 -> 0.15, mean width 0.90 -> 0.76; Facebook (n=8) mean
+absolute bias 4.21 -> 0.63, mean width 14.0 -> 8.14. Conclusions are unchanged.
+- This is the best case: an unbiased, noise-free experiment on data generated
+  from the model's own functional form.
+
 ## 9. Bayesian results (TODO)
 
 Convergence, holdout metrics, ROAS posteriors, sensitivity runs go here.

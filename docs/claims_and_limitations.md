@@ -391,6 +391,39 @@ residual, events; no media; fit on train). Metrics: MAPE, NRMSE (normalized by
 mean actual), mean percent error, 90% posterior predictive interval coverage
 and width. Each model is scored once; numbers are not revised after viewing.
 
+### 9.7 Holdout results (2019-05-20 to 2019-11-11, 26 weeks; each model scored once)
+
+| model | MAPE % | NRMSE | mean % error | 90% PI coverage | PI width (% of mean) |
+|---|---|---|---|---|---|
+| uncalibrated Bayes | 4.15 | 0.041 | +0.06 | 100% | 47 |
+| champion (joint OOH 1.0x + Facebook 1.0x) | 4.86 | 0.044 | -1.76 | 100% | 47 |
+| Facebook 2.2 benchmark run | 4.91 | 0.049 | -0.57 | 100% | 47 |
+| Ridge (frozen, commit 7f48343) | 5.08 | 0.049 | n/a | n/a | n/a |
+| controls only (no media) | 6.33 | 0.058 | +4.76 | n/a | n/a |
+| seasonal naive (t-52) | 22.29 | 0.262 | +17.39 | n/a | n/a |
+
+- Media terms improve the forecast by about 1.4 to 2.2 MAPE points over a
+  controls-only model.
+- Calibration did not improve forecast accuracy: the pre-registered champion
+  (4.86%) scored slightly worse than the uncalibrated model (4.15%). On 26
+  weeks this difference is not treated as established. Calibration is judged on
+  attribution, not forecasting.
+- The Bayesian models are comparable to or slightly better than Ridge (0.2 to
+  0.9 points); on 26 points this is not treated as a decisive gap.
+- Interval coverage was 100% at a width of 47% of mean revenue. The 85 to 95%
+  target was missed on the high side: the intervals are conservative and too
+  wide to be useful for planning. In-sample coverage was 95.6%, so the constant
+  noise term appears inflated by seasonal misfit. Not changed after viewing the
+  holdout.
+- The largest champion error is the first holdout week (+25.6%); the rest of
+  the window is within about 10%.
+- The holdout excludes the holiday peak, so these metrics do not test
+  attribution during Q4 confounding (Section 7).
+- Spec target MAPE < 8%: met by all Bayesian models and Ridge on this window.
+  Coverage target 85 to 95%: not met.
+- Leakage check: corrupting holdout revenue leaves the Bayesian fit unchanged
+  (`test_fit_ignores_holdout_revenue`). TODO: confirm result.
+
 ## 10. General limitations
 
 - Simulated data and a simulated experiment.

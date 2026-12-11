@@ -132,3 +132,16 @@ def convergence_summary(idata: az.InferenceData) -> dict:
         "min_ess_bulk": float(s["ess_bulk"].min()),
         "divergences": int(idata.sample_stats["diverging"].sum()),
     }
+
+def predict_mu(idata: az.InferenceData, prep: Prepared, rows: slice = slice(None)) -> np.ndarray:
+    """Posterior draws of the mean (scaled revenue), shape (S, n_rows). No noise added.
+
+    Computed on the FULL lagged series, then sliced, so carryover crosses the train/test boundary.
+    """
+    beta, theta, lam, slope = (_draws(idata, k) for k in ("beta", "theta", "lam", "slope"))
+    gamma, intercept = _draws(idata, "gamma"), _draws(idata, "intercept")
+    mu = intercept[:, None] + gamma @ prep.controls.T            # (S, n)
+    for m in range(len(MEDIA)):
+        sat = saturated_np(prep.lagged[m], theta[:, m], lam[:, m], slope[:, m])  # (n, S)
+        mu = mu + beta[:, m][:, None] * sat.T
+    return mu[:, rows]

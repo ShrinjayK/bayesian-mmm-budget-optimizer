@@ -31,3 +31,13 @@ def make_lift_test(prep: Prepared, truth: dict, channel: str, factor: float,
             "y_scale": prep.y_scale,            # the MODEL's scale, not the dollar scale
             "true_window_roas": true_roas, "factor": factor,
             "roas_obs": obs, "sd": sd_frac * obs}
+
+def lift_test_from_roas(prep: Prepared, channel: str, roas_obs: float,
+                        sd_frac: float = 0.2, weeks: int = 4) -> dict:
+    """Lift test with a given observed ROAS (real-data version, no truth needed)."""
+    m = MEDIA.index(channel)
+    start, end = pick_window(prep.spend[:, m], prep.n_train, weeks)
+    return {"channel": channel, "m": m, "start": start, "end": end,
+            "spend_sum": float(prep.spend[start:end, m].sum()),
+            "y_scale": prep.y_scale, "roas_obs": float(roas_obs),
+            "sd": sd_frac * float(roas_obs)}

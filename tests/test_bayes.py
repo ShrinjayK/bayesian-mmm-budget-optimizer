@@ -5,7 +5,7 @@ from mmm.data import add_competitor_resid, add_features, load_raw
 from mmm.synthetic import make_synthetic
 from mmm.transforms import geometric_adstock, hill
 from mmm.bayes import build_model, prepare
-from mmm.calibration import make_lift_test
+from mmm.calibration import make_lift_test, lift_test_from_roas
 from mmm.data import N_TRAIN
 
 
@@ -53,3 +53,10 @@ def test_lift_term_added_and_window_valid():
     assert lt["roas_obs"] > 0 and lt["spend_sum"] > 0
     model = build_model(y[:N_TRAIN], prep.lagged[:, :N_TRAIN], prep.controls[:N_TRAIN], [lt])
     assert "lift_obs_0" in [v.name for v in model.observed_RVs]
+
+def test_lift_test_from_roas():
+    df = add_competitor_resid(add_features(load_raw()))
+    prep = prepare(df)
+    lt = lift_test_from_roas(prep, "ooh_S", 1.0)
+    assert 0 <= lt["start"] < lt["end"] <= N_TRAIN
+    assert np.isclose(lt["sd"], 0.2) and lt["y_scale"] == prep.y_scale

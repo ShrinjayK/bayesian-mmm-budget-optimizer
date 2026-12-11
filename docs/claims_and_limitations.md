@@ -190,9 +190,122 @@ using train rows only.
 - Holdout MAPE tests baseline seasonality and off-peak forecasting, not
   attribution during Q4.
 
-## 8. Attribution validation (TODO)
+## 8. Attribution validation (synthetic data with known truth)
 
-Synthetic-data recovery test results go here.
+Revenue was generated from the real spend series and real controls with known
+adstock, saturation and beta values (`src/mmm/synthetic.py`, seed 42). The model
+must recover the true ROAS. Results below are from a single synthetic dataset.
+
+**Synthetic truth frozen in commit `TODO` before any model was fit**
+(`results/synthetic_truth.json`). Lift-test specs frozen in commit `TODO` before
+any calibrated fit (`results/synthetic_lift_specs.csv`).
+
+### 8.1 Data check
+
+Spend-vs-seasonal-component correlations in the synthetic data (TV 0.34,
+Facebook 0.33, search 0.46, newsletter 0.40, print 0.18, OOH 0.09) match the
+real data's range (0.08 to 0.41; search is slightly above). The confounding
+structure is therefore comparable. Synthetic train mean revenue (1.99M) is about
+8% above the real one (1.84M); dollar levels are not comparable.
+
+True train-window ROAS: TV 2.70, OOH 0.64, print 3.28, Facebook 4.82, search 3.05.
+
+The prior predictive check put 10.3% of prior draws at negative revenue. The
+priors are weak and the likelihood overrides this, but it is a known looseness.
+
+### 8.2 Uncalibrated model: convergence
+
+| fit | target_accept | seed | tune | max R-hat | min ESS bulk | divergences |
+|---|---|---|---|---|---|---|
+| 1 | 0.95 | 42 | 1,000 | 1.0046 | 1,203 | 34 |
+| 2 | 0.99 | 42 | 1,500 | 1.0035 | 1,618 | 1 |
+| 3 | 0.995 | 7 | 3,000 | 1.0029 | 1,535 | 0 |
+
+- R-hat and ESS targets are met in all three. Zero divergences was reached only
+  in fit 3.
+- Divergence counts are not stable across reruns of identical settings (an
+  earlier session gave 34, 3 and 1). They are quoted as ranges, not fixed values.
+- In the first run, divergences clustered in the newsletter parameters
+  (`beta[newsletter]` about 1.8 SD above its mean in divergent draws). Newsletter
+  has no ROAS claim and is not in the optimizer.
+- Seed 7 was tried after seeing divergences at seed 42; it is a robustness
+  check, not a seed selected to hit the gate.
+- Sampling is reproducible to within Monte Carlo error, not bit-for-bit.
+
+### 8.3 Uncalibrated model: recovery of true ROAS
+
+| channel | true | post. mean | 90% HDI | width | covered |
+|---|---|---|---|---|---|
+| TV | 2.70 | 4.29 | 1.48 to 6.84 | 5.35 | yes |
+| OOH | 0.64 | 0.79 | 0.20 to 1.40 | 1.19 | yes |
+| print | 3.28 | 3.51 | 0.00 to 8.05 | 8.05 | yes |
+| Facebook | 4.82 | 8.17 | 0.01 to 17.18 | 17.17 | yes |
+| search | 3.05 | 4.54 | 0.00 to 9.30 | 9.29 | yes |
+
+- Coverage is 5 of 5, but this is weak evidence: five trials from one dataset,
+  and print, Facebook and search intervals reach zero, so covering the truth is
+  nearly automatic. Width matters as much as coverage.
+- Only OOH is well identified from data alone.
+- Posterior means are biased upward for TV (+1.6), Facebook (+3.4) and search
+  (+1.5), the channels most confounded with seasonality. One dataset cannot
+  separate this bias from noise, though it appeared under every seed and sampler
+  setting tried.
+- Posterior means varied by up to about 0.15 across reruns of the same seed.
+- The NumPy response function was checked against the PyMC model: train RMSE of
+  the posterior-mean fit was 0.066 (scaled) against a true sigma of 0.08.
+- Ridge on the same data (point estimates, no intervals): TV 4.01, OOH 0.61,
+  print 8.78, Facebook 4.72, search 0.00. It is closer on OOH and Facebook and
+  far off on print and search. The claim is that Bayes reports uncertainty, not
+  that it is uniformly more accurate.
+
+### 8.4 Calibration with simulated lift tests (OOH and Facebook)
+
+Experiment = true 4-week window ROAS x factor, SD 20% of that value, entered as
+a likelihood term on the model's window ROAS. Window = the 4 train weeks with the
+highest channel spend (OOH weeks 71-75, Facebook weeks 126-130). True window ROAS
+is 0.53 (OOH) and 4.48 (Facebook), slightly below the train averages.
+
+| channel | factor | experiment | uncal. mean | cal. mean | uncal. width | cal. width | uncal. bias | cal. bias |
+|---|---|---|---|---|---|---|---|---|
+| OOH | 0.5 | 0.26 | 0.79 | 0.41 | 1.19 | 0.53 | +0.15 | -0.23 |
+| OOH | 1.0 | 0.53 | 0.79 | 0.80 | 1.19 | 0.93 | +0.15 | +0.17 |
+| OOH | 1.5 | 0.79 | 0.79 | 1.08 | 1.19 | 1.31 | +0.15 | +0.45 |
+| Facebook | 0.5 | 2.24 | 8.17 | 2.89 | 17.17 | 4.22 | +3.35 | -1.93 |
+| Facebook | 1.0 | 4.48 | 8.17 | 5.86 | 17.17 | 8.24 | +3.35 | +1.04 |
+| Facebook | 1.5 | 6.71 | 8.17 | 8.76 | 17.17 | 11.87 | +3.35 | +3.94 |
+
+Findings:
+- **Facebook, unbiased experiment:** bias fell from +3.35 to +1.04 and the 90% HDI
+  width from 17.2 to 8.2. The posterior stays above both the truth and the
+  experiment, so the data still pull it upward.
+- **Misleading experiments:** the posterior follows the experiment in both
+  directions. Calibration is only as good as the experiment.
+- **OOH:** the mean did not change at factor 1.0 (+0.15 to +0.17, within Monte
+  Carlo noise); width fell from 1.19 to 0.93. At factor 1.5 the width grew to
+  1.31 because the experiment conflicts with the data. No improvement in the OOH
+  mean is claimed.
+- **Other channels:** calibrating one channel left the others essentially
+  unchanged (means moved by at most 0.15, widths by under 0.5). No spillover
+  benefit is claimed.
+- Coverage stayed 5 of 5 for the calibrated channel in all six runs, but the
+  intervals are wide, so this is weak evidence.
+
+Calibration run convergence (target_accept 0.99, tune 1,500, seed 42): max R-hat
+1.005, min ESS 1,227, divergences 1, 3, 8, 2, 0, 2, 2 across the seven fits
+(uncalibrated, then six calibrated). The zero-divergence gate was not met for
+these runs.
+
+### 8.5 Limitations of this validation
+
+- One synthetic dataset and one noise seed. Replication across seeds is pending.
+- The simulated experiment is noise-free and unbiased at factor 1.0, the best
+  case. A real lift test has its own sampling error.
+- The model's window ROAS includes carryover from earlier weeks; a real test
+  measures incremental revenue against a no-spend counterfactual.
+- Why the window constraint reduces Facebook's bias (breaking the
+  beta/saturation trade-off) is a hypothesis, not tested.
+- The synthetic generator uses the same functional form as the model, so this
+  tests the sampler and identification, not robustness to misspecification.
 
 ## 9. Bayesian results (TODO)
 

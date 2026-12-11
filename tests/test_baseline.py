@@ -2,7 +2,7 @@ import numpy as np
 
 from mmm.baseline import fit_ridge_nn, tune
 from mmm.data import N_TRAIN, add_competitor_resid, add_features, load_raw
-from mmm.evaluation import mape, nrmse
+from mmm.evaluation import mape, nrmse, hdi_np
 from mmm.units import beta_from_roas, roas
 
 
@@ -38,3 +38,8 @@ def test_tuning_ignores_holdout_revenue():
     b = tune(df2, N_TRAIN, alphas=(0.1,), sweeps=1)
     assert a.params == b.params
     np.testing.assert_allclose(a.coefs, b.coefs)
+
+def test_hdi_np_uniform():
+    x = np.linspace(0, 1, 1001)
+    lo, hi = hdi_np(x, 0.9)
+    assert abs((hi - lo) - 0.9) < 0.01

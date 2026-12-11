@@ -421,8 +421,9 @@ and width. Each model is scored once; numbers are not revised after viewing.
   attribution during Q4 confounding (Section 7).
 - Spec target MAPE < 8%: met by all Bayesian models and Ridge on this window.
   Coverage target 85 to 95%: not met.
-- Leakage check: corrupting holdout revenue leaves the Bayesian fit unchanged
-  (`test_fit_ignores_holdout_revenue`). TODO: confirm result.
+- Leakage check: Corrupting holdout revenue leaves the Bayesian fit unchanged
+  (`test_fit_ignores_holdout_revenue`, passes). Holdout scores used the saved
+  Part 5 posterior draws (no refit).
 
 ## 10. General limitations
 

@@ -1,0 +1,6 @@
+channel,true,post_mean,hdi90_lo,hdi90_hi,width,covered
+tv_S,2.7,4.29,1.48,6.84,5.35,True
+ooh_S,0.64,0.79,0.2,1.4,1.19,True
+print_S,3.28,3.51,0.0,8.05,8.05,True
+facebook_S,4.82,8.17,0.01,17.18,17.17,True
+search_S,3.05,4.54,0.0,9.3,9.29,True

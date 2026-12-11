@@ -341,9 +341,50 @@ absolute bias 4.21 -> 0.63, mean width 14.0 -> 8.14. Conclusions are unchanged.
 - This is the best case: an unbiased, noise-free experiment on data generated
   from the model's own functional form.
 
-## 9. Bayesian results (TODO)
+## 9. Real-data Bayesian results
 
-Convergence, holdout metrics, ROAS posteriors, sensitivity runs go here.
+### 9.1 Convergence and checks
+All 9 real-data fits (uncalibrated plus 8 calibrated): max R-hat 1.007, min ESS
+bulk 1,602, 0 divergences (target_accept 0.995, tune 3,000, seed 42). Prior
+predictive: 10.3% of draws imply negative revenue. In-sample train MAPE 6.55%
+(uncalibrated) and 6.60% (champion); in-sample 90% interval coverage 95.6% for
+both. In-sample figures are not forecast quality.
+
+### 9.2 Uncalibrated ROAS (train average; mean, 90% HDI width)
+TV 7.15 (6.18), OOH 1.37 (2.80), print 9.13 (14.91), Facebook 12.67 (24.05),
+search 6.19 (12.93). Ridge for reference: 8.01, 1.06, 8.65, 14.45, 3.26. There is
+no ground truth on real data.
+
+### 9.3 Facebook sensitivity
+Experiment 2.20 / 7.22 / 14.45 / 21.67 gives posterior mean 2.83 / 8.97 /
+16.39 / 21.53 and HDI width 4.23 / 11.97 / 19.35 / 24.99. The data do not
+identify Facebook ROAS: the lift-test input determines it. Interval width
+tracks the experiment SD (20% of its value), so narrower intervals at low
+experiment values reflect the SD rule, not data information.
+
+### 9.4 OOH and a flaw in the frozen rule
+Experiment 0.53 / 1.06 / 1.58 gives posterior train-average ROAS 0.99 / 2.22 /
+3.14 (about 2x the experiment; uncalibrated 1.37). The rule enters Ridge's
+train-average ROAS as an observation of the highest-spend 4-week window's ROAS.
+Under saturation the window's ROAS is lower than the average, so the model
+inflates the average. This is a property of the rule, not an OOH finding.
+Diagnostic on the uncalibrated fit: OOH window ROAS 0.63 (90% HDI 0.07 to 1.10)
+vs train-average 1.37, ratio 0.64; the experiment (1.06) lies at the top edge
+of the data-only window interval. Facebook window ROAS 10.6 (0.06 to 18.8) vs
+average 12.67, ratio 0.96; the experiment (14.45) lies inside it. The window
+effect therefore explains part, not all, of OOH's calibrated average being
+about 2x the experiment; the rest is the curve reshaping to fit the
+experiment (not yet verified). Facebook is not materially distorted by the
+rule. Ridge's train ROAS lies inside every uncalibrated 90% HDI, but the
+intervals are very wide.
+
+### 9.5 Other channels
+Unchanged within noise whichever channel is calibrated; intervals very wide.
+
+### 9.6 Holdout plan (declared before scoring)
+Primary: Ridge, uncalibrated Bayes, and the champion (joint OOH 1.0x +
+Facebook 1.0x). Secondary: Facebook 2.2 benchmark run. All scored models are
+reported, each once.
 
 ## 10. General limitations
 

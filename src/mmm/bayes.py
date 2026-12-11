@@ -121,7 +121,8 @@ def posterior_roas(idata: az.InferenceData, prep: Prepared, rows: slice) -> np.n
     out = np.empty((beta.shape[0], len(PAID)))
     for m in range(len(PAID)):
         sat = saturated_np(prep.lagged[m], theta[:, m], lam[:, m], slope[:, m])[rows]
-        out[:, m] = beta[:, m] * sat.sum(axis=0) * prep.y_scale / prep.spend[rows, m].sum()
+        denom = prep.spend[rows, m].sum()
+        out[:, m] = (beta[:, m] * sat.sum(axis=0) * prep.y_scale / denom) if denom > 0 else np.nan
     return out
 
 

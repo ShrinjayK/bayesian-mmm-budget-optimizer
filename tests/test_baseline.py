@@ -2,7 +2,7 @@ import numpy as np
 
 from mmm.baseline import fit_ridge_nn, tune
 from mmm.data import N_TRAIN, add_competitor_resid, add_features, load_raw
-from mmm.evaluation import mape, nrmse, hdi_np
+from mmm.evaluation import mape, nrmse, hdi_np, interval_coverage, mean_pct_error
 from mmm.units import beta_from_roas, roas
 
 
@@ -43,3 +43,9 @@ def test_hdi_np_uniform():
     x = np.linspace(0, 1, 1001)
     lo, hi = hdi_np(x, 0.9)
     assert abs((hi - lo) - 0.9) < 0.01
+
+def test_coverage_and_signed_error():
+    y = np.array([1.0, 2.0, 3.0, 4.0])
+    assert interval_coverage(y, y - 0.5, y + 0.5) == 1.0
+    assert interval_coverage(y, y + 0.1, y + 0.5) == 0.0
+    assert np.isclose(mean_pct_error(np.array([100.0]), np.array([110.0])), 10.0)

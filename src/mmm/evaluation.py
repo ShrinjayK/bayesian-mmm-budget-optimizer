@@ -17,3 +17,13 @@ def hdi_np(x, prob: float = 0.90):
     widths = x[k - 1:] - x[: len(x) - k + 1]
     i = int(np.argmin(widths))
     return float(x[i]), float(x[i + k - 1])
+
+def interval_coverage(y, lo, hi) -> float:
+    y, lo, hi = (np.asarray(a, float) for a in (y, lo, hi))
+    return float(np.mean((y >= lo) & (y <= hi)))
+
+
+def mean_pct_error(y, yhat) -> float:
+    """Signed: positive means the forecast is too high on average."""
+    y, yhat = np.asarray(y, float), np.asarray(yhat, float)
+    return float(np.mean((yhat - y) / y) * 100)

@@ -385,6 +385,11 @@ Unchanged within noise whichever channel is calibrated; intervals very wide.
 Primary: Ridge, uncalibrated Bayes, and the champion (joint OOH 1.0x +
 Facebook 1.0x). Secondary: Facebook 2.2 benchmark run. All scored models are
 reported, each once.
+Reference benchmarks, added at scoring time with no tuning: seasonal-naive
+(revenue 52 weeks earlier) and a controls-only regression (Fourier, competitor
+residual, events; no media; fit on train). Metrics: MAPE, NRMSE (normalized by
+mean actual), mean percent error, 90% posterior predictive interval coverage
+and width. Each model is scored once; numbers are not revised after viewing.
 
 ## 10. General limitations
 

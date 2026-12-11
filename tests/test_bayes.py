@@ -4,7 +4,7 @@ from mmm.bayes import adstock_weights, hill_np, lag_matrix, saturated_np
 from mmm.data import add_competitor_resid, add_features, load_raw
 from mmm.synthetic import make_synthetic
 from mmm.transforms import geometric_adstock, hill
-from mmm.bayes import build_model, prepare
+from mmm.bayes import build_model, prepare, fit
 from mmm.calibration import make_lift_test, lift_test_from_roas
 from mmm.data import N_TRAIN
 
@@ -60,3 +60,13 @@ def test_lift_test_from_roas():
     lt = lift_test_from_roas(prep, "ooh_S", 1.0)
     assert 0 <= lt["start"] < lt["end"] <= N_TRAIN
     assert np.isclose(lt["sd"], 0.2) and lt["y_scale"] == prep.y_scale
+
+def test_fit_ignores_holdout_revenue():
+    df = add_competitor_resid(add_features(load_raw()))
+    prep = prepare(df)
+    y = df["revenue"].to_numpy() / prep.y_scale
+    y2 = y.copy()
+    y2[N_TRAIN:] = 99.0                      # corrupt the holdout
+    kw = dict(draws=30, tune=30, chains=1, seed=1)
+    a, b = fit(prep, y, **kw), fit(prep, y2, **kw)
+    np.testing.assert_allclose(a.posterior["beta"].values, b.posterior["beta"].values)

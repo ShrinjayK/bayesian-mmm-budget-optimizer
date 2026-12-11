@@ -63,7 +63,8 @@ def prepare(df: pd.DataFrame, n_train: int = N_TRAIN) -> Prepared:
     return Prepared(lagged, ctrl, spend, float(df["revenue"].iloc[:n_train].mean()), n_train)
 
 
-def build_model(y: np.ndarray, lagged: np.ndarray, controls: np.ndarray) -> pm.Model:
+def build_model(y: np.ndarray, lagged: np.ndarray, controls: np.ndarray,
+                lift_tests: list[dict] | None = None) -> pm.Model:
     lags = np.arange(L_MAX + 1)
     coords = {"media": MEDIA, "ctrl": CONTROLS, "obs": np.arange(len(y))}
     with pm.Model(coords=coords) as model:
@@ -78,27 +79,34 @@ def build_model(y: np.ndarray, lagged: np.ndarray, controls: np.ndarray) -> pm.M
         sigma = pm.HalfNormal("sigma", 0.1)
 
         w = theta[:, None] ** lags[None, :]
-        w = w / w.sum(axis=1, keepdims=True)                 # (M, 9)
-        ad = (L * w[:, None, :]).sum(axis=-1) + EPS          # (M, n)
+        w = w / w.sum(axis=1, keepdims=True)
+        ad = (L * w[:, None, :]).sum(axis=-1) + EPS
         xk = ad ** slope[:, None]
         sat = xk / (xk + lam[:, None] ** slope[:, None])
         mu = intercept + pm.math.dot(C, gamma) + (beta[:, None] * sat).sum(axis=0)
         pm.Normal("y", mu, sigma, observed=y, dims="obs")
+
+        for k, lt in enumerate(lift_tests or []):
+            r = (beta[lt["m"]] * sat[lt["m"], lt["start"]:lt["end"]].sum()
+                 * lt["y_scale"] / lt["spend_sum"])
+            pm.Deterministic(f"lift_roas_{k}", r)
+            pm.Normal(f"lift_obs_{k}", mu=r, sigma=lt["sd"], observed=lt["roas_obs"])
     return model
 
 
 def fit(prep: Prepared, y: np.ndarray, draws=1000, tune=1000, chains=4,
-        target_accept=0.95, seed=42) -> az.InferenceData:
+        target_accept=0.95, seed=42, lift_tests=None) -> az.InferenceData:
     n = prep.n_train
-    model = build_model(y[:n], prep.lagged[:, :n], prep.controls[:n])
+    model = build_model(y[:n], prep.lagged[:, :n], prep.controls[:n], lift_tests)
     with model:
         return pm.sample(draws=draws, tune=tune, chains=chains,
                          target_accept=target_accept, random_seed=seed)
 
 
-def prior_predictive(prep: Prepared, y: np.ndarray, draws=300, seed=42) -> az.InferenceData:
+def prior_predictive(prep: Prepared, y: np.ndarray, draws=300, seed=42,
+                     lift_tests=None) -> az.InferenceData:
     n = prep.n_train
-    model = build_model(y[:n], prep.lagged[:, :n], prep.controls[:n])
+    model = build_model(y[:n], prep.lagged[:, :n], prep.controls[:n], lift_tests)
     with model:
         return pm.sample_prior_predictive(draws=draws, random_seed=seed)
 

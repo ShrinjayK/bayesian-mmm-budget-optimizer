@@ -4,6 +4,9 @@ from mmm.bayes import adstock_weights, hill_np, lag_matrix, saturated_np
 from mmm.data import add_competitor_resid, add_features, load_raw
 from mmm.synthetic import make_synthetic
 from mmm.transforms import geometric_adstock, hill
+from mmm.bayes import build_model, prepare
+from mmm.calibration import make_lift_test
+from mmm.data import N_TRAIN
 
 
 def test_weights_sum_to_one():
@@ -39,3 +42,14 @@ def test_synthetic_reproducible_and_positive_truth():
     np.testing.assert_allclose(a["revenue"], b["revenue"])
     assert all(v > 0 for v in ta["roas"].values())
     assert (a["revenue"] > 0).all()
+
+def test_lift_term_added_and_window_valid():
+    df = add_competitor_resid(add_features(load_raw()))
+    df_syn, truth = make_synthetic(df, seed=1)
+    prep = prepare(df_syn)
+    y = df_syn["revenue"].to_numpy() / prep.y_scale
+    lt = make_lift_test(prep, truth, "ooh_S", 1.0)
+    assert 0 <= lt["start"] < lt["end"] <= N_TRAIN
+    assert lt["roas_obs"] > 0 and lt["spend_sum"] > 0
+    model = build_model(y[:N_TRAIN], prep.lagged[:, :N_TRAIN], prep.controls[:N_TRAIN], [lt])
+    assert "lift_obs_0" in [v.name for v in model.observed_RVs]

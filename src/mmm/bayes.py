@@ -146,3 +146,43 @@ def predict_mu(idata: az.InferenceData, prep: Prepared, rows: slice = slice(None
         sat = saturated_np(prep.lagged[m], theta[:, m], lam[:, m], slope[:, m])  # (n, S)
         mu = mu + beta[:, m][:, None] * sat.T
     return mu[:, rows]
+
+GROUPS = {
+    "seasonality": ["sin_1", "cos_1", "sin_2", "cos_2"],
+    "competitor": ["competitor_resid"],
+    "events": ["ev_event1", "ev_event2"],
+}
+
+
+def contribution_means(idata: az.InferenceData, prep: Prepared) -> pd.DataFrame:
+    """Posterior-mean contribution of each component in revenue dollars, one row per week."""
+    beta, theta, lam, slope = (_draws(idata, k) for k in ("beta", "theta", "lam", "slope"))
+    gamma = _draws(idata, "gamma").mean(axis=0)                       # (K,)
+    out = {"baseline": np.full(prep.controls.shape[0], _draws(idata, "intercept").mean())}
+    for name, cols in GROUPS.items():
+        idx = [CONTROLS.index(c) for c in cols]
+        out[name] = prep.controls[:, idx] @ gamma[idx]
+    for m, ch in enumerate(MEDIA):
+        sat = saturated_np(prep.lagged[m], theta[:, m], lam[:, m], slope[:, m])   # (n, S)
+        out[ch] = (sat * beta[:, m][None, :]).mean(axis=1)
+    return pd.DataFrame(out) * prep.y_scale
+
+
+def response_curves(idata: az.InferenceData, prep: Prepared, scales, n_draws=None, seed=42) -> dict:
+    """Weekly revenue contribution ($) when a channel's TRAIN spend pattern is multiplied by `scales`.
+
+    Keeps the historical flighting. Returns {channel: {"spend": mean weekly $ per scale,
+    "resp": (draws, len(scales)) weekly revenue $}}.
+    """
+    beta, theta, lam, slope = (_draws(idata, k) for k in ("beta", "theta", "lam", "slope"))
+    S = beta.shape[0]
+    idx = (np.arange(S) if n_draws is None or n_draws >= S
+           else np.random.default_rng(seed).choice(S, n_draws, replace=False))
+    out = {}
+    for m, ch in enumerate(PAID):
+        resp = np.empty((len(idx), len(scales)))
+        for j, s in enumerate(scales):
+            sat = saturated_np(prep.lagged[m] * s, theta[idx, m], lam[idx, m], slope[idx, m])[: prep.n_train]
+            resp[:, j] = beta[idx, m] * sat.mean(axis=0) * prep.y_scale
+        out[ch] = {"spend": prep.spend[: prep.n_train, m].mean() * np.asarray(scales), "resp": resp}
+    return out

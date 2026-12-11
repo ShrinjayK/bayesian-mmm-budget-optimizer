@@ -4,7 +4,7 @@ from mmm.bayes import adstock_weights, hill_np, lag_matrix, saturated_np
 from mmm.data import add_competitor_resid, add_features, load_raw
 from mmm.synthetic import make_synthetic
 from mmm.transforms import geometric_adstock, hill
-from mmm.bayes import build_model, prepare, fit
+from mmm.bayes import build_model, prepare, fit, contribution_means, predict_mu, posterior_roas, PAID, response_curves
 from mmm.calibration import make_lift_test, lift_test_from_roas
 from mmm.data import N_TRAIN
 
@@ -70,3 +70,19 @@ def test_fit_ignores_holdout_revenue():
     kw = dict(draws=30, tune=30, chains=1, seed=1)
     a, b = fit(prep, y, **kw), fit(prep, y2, **kw)
     np.testing.assert_allclose(a.posterior["beta"].values, b.posterior["beta"].values)
+
+def test_components_sum_to_fitted_mean_and_curves_match_roas():
+    df = add_competitor_resid(add_features(load_raw()))
+    prep = prepare(df)
+    y = df["revenue"].to_numpy() / prep.y_scale
+    idata = fit(prep, y, draws=30, tune=30, chains=1, seed=1)
+
+    comp = contribution_means(idata, prep)
+    fitted = predict_mu(idata, prep).mean(axis=0) * prep.y_scale
+    np.testing.assert_allclose(comp.sum(axis=1).to_numpy(), fitted, rtol=1e-8)
+
+    curves = response_curves(idata, prep, scales=[0.5, 1.0, 1.5])
+    R = posterior_roas(idata, prep, slice(0, prep.n_train))
+    for m, ch in enumerate(PAID):
+        got = curves[ch]["resp"][:, 1] / curves[ch]["spend"][1]
+        np.testing.assert_allclose(got, R[:, m], rtol=1e-8)
